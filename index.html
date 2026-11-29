@@ -142,4 +142,143 @@
 
   <script>
     const INFURA_URL = "https://hoodi.infura.io/v3/2d56a26e381545d69660bc3b40e3f0a3";
-    const CONTRACT_ADDRESS = "0xC9472e91E68b91d01360d581E10F6545a59e
+    const CONTRACT_ADDRESS = "0xC9472e91E68b91d01360d581E10F6545a59e92dc";
+
+    const CONTRACT_ABI = [
+      "function deposit() public payable",
+      "function withdraw(uint amount) public",
+      "function checkBlance() public view returns (uint balance)",
+      "event Deposit(address indexed owner, uint amount)",
+      "event Withdraw(address indexed owner, uint amount)"
+    ];
+
+    let infuraProvider;
+    let readContract;
+    let walletProvider;
+    let signer;
+    let writeContract;
+    let userAddress = "";
+
+    document.getElementById("contractAddressText").innerText = CONTRACT_ADDRESS;
+
+    function setLog(htmlText) {
+      document.getElementById("log").innerHTML = htmlText;
+    }
+
+    async function initInfura() {
+      try {
+        infuraProvider = new ethers.JsonRpcProvider(INFURA_URL);
+        readContract = new ethers.Contract(CONTRACT_ADDRESS, CONTRACT_ABI, infuraProvider);
+
+        const blockNumber = await infuraProvider.getBlockNumber();
+        const network = await infuraProvider.getNetwork();
+
+        document.getElementById("infuraStatus").innerHTML = `<span class="badge-ok">เชื่อมต่อแล้ว (Block #${blockNumber})</span>`;
+        document.getElementById("networkName").innerText = `${network.name} (Chain ID: ${network.chainId})`;
+        setLog("เชื่อมต่อ Infura สำเร็จ! กรุณากดปุ่มเชื่อมต่อ MetaMask เพื่อใช้งาน");
+      } catch (err) {
+        document.getElementById("infuraStatus").innerText = "เชื่อมต่อ Infura ไม่สำเร็จ";
+        setLog("Infura Error: " + (err.reason || err.message));
+      }
+    }
+
+    async function connectWallet() {
+      if (!window.ethereum) {
+        setLog("ไม่พบ MetaMask กรุณาติดตั้งส่วนขยาย MetaMask ก่อนใช้งาน");
+        return;
+      }
+
+      try {
+        setLog("กำลังเชื่อมต่อ MetaMask...");
+        walletProvider = new ethers.BrowserProvider(window.ethereum);
+        await walletProvider.send("eth_requestAccounts", []);
+        signer = await walletProvider.getSigner();
+        userAddress = await signer.getAddress();
+
+        writeContract = new ethers.Contract(CONTRACT_ADDRESS, CONTRACT_ABI, signer);
+
+        document.getElementById("walletAddress").innerText = userAddress;
+        document.getElementById("connectBtn").innerText = "เชื่อมต่อ MetaMask แล้ว";
+
+        setLog("เชื่อมต่อ MetaMask และ Smart Contract สำเร็จ");
+        await checkBalance();
+      } catch (err) {
+        setLog("เชื่อมต่อ MetaMask ไม่สำเร็จ: " + (err.reason || err.message));
+      }
+    }
+
+    async function checkBalance() {
+      if (!readContract || !userAddress) {
+        setLog("กรุณาเชื่อมต่อ Infura และ MetaMask ก่อน");
+        return;
+      }
+
+      try {
+        const balanceWei = await readContract.checkBlance({ from: userAddress });
+        const balanceEth = ethers.formatEther(balanceWei);
+        const blockNumber = await infuraProvider.getBlockNumber();
+
+        document.getElementById("balanceDisplay").innerText = `${balanceEth} ETH`;
+        document.getElementById("infuraStatus").innerHTML = `<span class="badge-ok">เชื่อมต่อแล้ว (Block #${blockNumber})</span>`;
+        setLog(`อัปเดตยอดเงินผ่าน Infura แล้ว: ${balanceEth} ETH`);
+      } catch (err) {
+        setLog("ตรวจสอบยอดเงินไม่สำเร็จ: " + (err.reason || err.message));
+      }
+    }
+
+    async function depositMoney() {
+      if (!writeContract) {
+        setLog("กรุณาเชื่อมต่อ MetaMask ก่อน");
+        return;
+      }
+
+      const amountEth = document.getElementById("depositAmount").value;
+      if (!amountEth || Number(amountEth) <= 0) {
+        setLog("กรุณากรอกจำนวนเงินฝากมากกว่า 0");
+        return;
+      }
+
+      try {
+        setLog("กรุณายืนยันธุรกรรม Deposit ใน MetaMask...");
+        const tx = await writeContract.deposit({
+          value: ethers.parseEther(amountEth)
+        });
+        setLog(`กำลังรอการยืนยันบนบล็อกเชน... <a href="https://hoodi.etherscan.io/tx/${tx.hash}" target="_blank">ดูบน Hoodi Etherscan</a>`);
+        await tx.wait();
+        setLog(`ฝากเงิน ${amountEth} ETH สำเร็จ! <a href="https://hoodi.etherscan.io/tx/${tx.hash}" target="_blank">ดูธุรกรรม</a>`);
+        document.getElementById("depositAmount").value = "";
+        await checkBalance();
+      } catch (err) {
+        setLog("ฝากเงินไม่สำเร็จ: " + (err.reason || err.message));
+      }
+    }
+
+    async function withdrawMoney() {
+      if (!writeContract) {
+        setLog("กรุณาเชื่อมต่อ MetaMask ก่อน");
+        return;
+      }
+
+      const amountEth = document.getElementById("withdrawAmount").value;
+      if (!amountEth || Number(amountEth) <= 0) {
+        setLog("กรุณากรอกจำนวนเงินถอนมากกว่า 0");
+        return;
+      }
+
+      try {
+        setLog("กรุณายืนยันธุรกรรม Withdraw ใน MetaMask...");
+        const tx = await writeContract.withdraw(ethers.parseEther(amountEth));
+        setLog(`กำลังรอการยืนยันบนบล็อกเชน... <a href="https://hoodi.etherscan.io/tx/${tx.hash}" target="_blank">ดูบน Hoodi Etherscan</a>`);
+        await tx.wait();
+        setLog(`ถอนเงิน ${amountEth} ETH สำเร็จ! <a href="https://hoodi.etherscan.io/tx/${tx.hash}" target="_blank">ดูธุรกรรม</a>`);
+        document.getElementById("withdrawAmount").value = "";
+        await checkBalance();
+      } catch (err) {
+        setLog("ถอนเงินไม่สำเร็จ: " + (err.reason || err.message));
+      }
+    }
+
+    window.addEventListener("load", initInfura);
+  </script>
+</body>
+</html>
