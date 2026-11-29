@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bank DApp (Infura) - 66018526</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/ethers/6.13.4/ethers.umd.min.js"></script>
+  <style>
+    * { box-sizing: border-box; font-family: 'Segoe UI', Tahoma, sans-serif; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: linear-gradient(135deg, #0f172a, #1e293b);
+      color: #f8fafc;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 20px;
+    }
+    .card {
+      width: 100%;
+      max-width: 500px;
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 16px;
+      padding: 28px;
+      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.35);
+    }
+    .student-info {
+      background: #0f172a;
+      border-left: 4px solid #38bdf8;
+      padding: 12px 16px;
+      border-radius: 8px;
+      margin-bottom: 18px;
+      font-size: 14px;
+      line-height: 1.6;
+    }
+    h1 { margin: 0 0 16px; font-size: 22px; text-align: center; color: #38bdf8; }
+    .status-box {
+      background: #0f172a;
+      border: 1px solid #334155;
+      border-radius: 10px;
+      padding: 12px;
+      margin-bottom: 18px;
+      font-size: 13px;
+      word-break: break-all;
+      line-height: 1.7;
+    }
+    .label { color: #94a3b8; }
+    .badge-ok { color: #4ade80; font-weight: 600; }
+    .badge-warn { color: #facc15; font-weight: 600; }
+    .section {
+      margin-top: 16px;
+      padding-top: 16px;
+      border-top: 1px solid #334155;
+    }
+    label { display: block; font-size: 14px; margin-bottom: 6px; color: #cbd5e1; }
+    input {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 8px;
+      border: 1px solid #475569;
+      background: #0f172a;
+      color: #fff;
+      font-size: 15px;
+      margin-bottom: 10px;
+    }
+    button {
+      width: 100%;
+      padding: 11px;
+      border: none;
+      border-radius: 8px;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: opacity 0.2s;
+    }
+    button:hover { opacity: 0.9; }
+    .btn-connect { background: #f97316; color: #fff; margin-bottom: 14px; }
+    .btn-deposit { background: #22c55e; color: #052e16; }
+    .btn-withdraw { background: #ef4444; color: #fff; }
+    .btn-balance { background: #38bdf8; color: #082f49; }
+    .balance-display {
+      text-align: center;
+      font-size: 24px;
+      font-weight: bold;
+      color: #4ade80;
+      margin: 10px 0;
+    }
+    #log {
+      margin-top: 16px;
+      padding: 10px 12px;
+      border-radius: 8px;
+      background: #0f172a;
+      font-size: 13px;
+      color: #cbd5e1;
+      min-height: 44px;
+      word-break: break-word;
+    }
+    a { color: #38bdf8; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>Bank Smart Contract DApp (Infura)</h1>
+
+    <div class="student-info">
+      <div><strong>รหัสนักศึกษา:</strong> 66018526</div>
+      <div><strong>ชื่อ-สกุล:</strong> เจตนะ เหลืองสอาด</div>
+    </div>
+
+    <button id="connectBtn" class="btn-connect" onclick="connectWallet()">
+      เชื่อมต่อ MetaMask
+    </button>
+
+    <div class="status-box">
+      <div><span class="label">Infura RPC:</span> <span id="infuraStatus" class="badge-warn">กำลังเชื่อมต่อ...</span></div>
+      <div><span class="label">Wallet:</span> <span id="walletAddress">ยังไม่เชื่อมต่อ</span></div>
+      <div><span class="label">Contract:</span> <span id="contractAddressText">-</span></div>
+      <div><span class="label">Network:</span> <span id="networkName">-</span></div>
+    </div>
+
+    <div class="section">
+      <div class="balance-display" id="balanceDisplay">0.0 ETH</div>
+      <button class="btn-balance" onclick="checkBalance()">CheckBlance (ตรวจสอบยอดเงิน)</button>
+    </div>
+
+    <div class="section">
+      <label for="depositAmount">จำนวนเงินฝาก (ETH)</label>
+      <input type="number" id="depositAmount" step="0.0001" min="0" placeholder="เช่น 0.001" />
+      <button class="btn-deposit" onclick="depositMoney()">Deposit (ฝากเงิน)</button>
+    </div>
+
+    <div class="section">
+      <label for="withdrawAmount">จำนวนเงินถอน (ETH)</label>
+      <input type="number" id="withdrawAmount" step="0.0001" min="0" placeholder="เช่น 0.0005" />
+      <button class="btn-withdraw" onclick="withdrawMoney()">Withdraw (ถอนเงิน)</button>
+    </div>
+
+    <div id="log">สถานะ: กำลังเชื่อมต่อ Infura...</div>
+  </div>
+
+  <script>
+    const INFURA_URL = "https://hoodi.infura.io/v3/2d56a26e381545d69660bc3b40e3f0a3";
+    const CONTRACT_ADDRESS = "0xC9472e91E68b91d01360d581E10F6545a59e
